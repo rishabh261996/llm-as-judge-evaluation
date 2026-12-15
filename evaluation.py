@@ -42,7 +42,12 @@ def calculate_metrics(
     """
     human, ai = _validate_scores(human_scores, ai_scores)
 
-    correlation = spearmanr(human, ai).statistic
+    if np.ptp(human) == 0 or np.ptp(ai) == 0:
+        correlation_value = None
+    else:
+        correlation = spearmanr(human, ai).statistic
+        correlation_value = float(correlation) if np.isfinite(correlation) else None
+
     human_categories = np.floor(human + 0.5).astype(int)
     ai_categories = np.floor(ai + 0.5).astype(int)
     kappa = cohen_kappa_score(
@@ -54,6 +59,6 @@ def calculate_metrics(
 
     return {
         "mae": float(mean_absolute_error(human, ai)),
-        "spearman": float(correlation) if np.isfinite(correlation) else None,
+        "spearman": correlation_value,
         "weighted_kappa": float(kappa) if np.isfinite(kappa) else None,
     }
