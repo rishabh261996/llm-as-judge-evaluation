@@ -29,3 +29,8 @@ def test_metrics_detect_score_error():
 def test_invalid_inputs_are_rejected(human, ai):
     with pytest.raises(ValueError):
         calculate_metrics(human, ai)
+
+
+def test_undefined_correlation_is_not_reported_as_zero():
+    metrics = calculate_metrics([3, 3, 3], [2, 2, 2])
+    assert metrics["spearman"] is None
