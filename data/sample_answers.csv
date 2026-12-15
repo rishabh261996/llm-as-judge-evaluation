@@ -1,0 +1,11 @@
+question_id,question,human_score,ai_score
+Q001,Explain Python list vs tuple,5,5
+Q002,Explain a SQL INNER JOIN,4,4
+Q003,What is overfitting,5,4
+Q004,Explain precision and recall,3,4
+Q005,What does a train-test split do,4,3
+Q006,Explain gradient descent,2,3
+Q007,What is a primary key,5,5
+Q008,Explain logistic regression,3,3
+Q009,What is data leakage,4,4
+Q010,Explain normalization,2,2
