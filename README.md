@@ -17,7 +17,7 @@ Each response is assessed from 0–5 on four criteria:
 | Completeness | Coverage of important points |
 | Clarity | How understandable the explanation is |
 
-The overall grade is the arithmetic mean of the four criterion scores.
+The overall grade is the arithmetic mean of the four criterion scores, rounded to one decimal place.
 
 ## Architecture
 
@@ -28,11 +28,11 @@ The overall grade is the arithmetic mean of the four criterion scores.
 
 ## Metrics
 
-- **Quadratic weighted Cohen's kappa:** agreement while giving partial credit for near misses. Scores are rounded to the integer 0–5 scale for this metric.
+- **Quadratic weighted Cohen's kappa:** agreement while giving partial credit for near misses. Scores are rounded half-up to the integer 0–5 scale for this metric.
 - **Spearman correlation:** similarity in the ranking of answers.
 - **Mean absolute error (MAE):** average absolute score difference, on the original 0–5 values.
 
-These metrics answer different questions. Correlation is not the same as agreement, and a low MAE alone does not establish reliable grading.
+These metrics answer different questions. Correlation is not the same as agreement, and a low MAE alone does not establish reliable grading. A statistic that is undefined for a particular dataset is shown as N/A rather than being reported as zero.
 
 ## Run locally
 
@@ -49,7 +49,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The **Demo** mode works without a model. It displays explicitly labelled illustrative output; it is not an LLM evaluation.
+The **Demo** mode works without a model. It displays fixed, clearly labelled illustrative output to demonstrate the interface; it does not grade the text entered into the form and is not an LLM prediction.
 
 ## Run with Ollama
 
@@ -78,8 +78,10 @@ For a meaningful study, use multiple human graders or adjudicated references, di
 ## Tests
 
 ```bash
-pytest -q
+python -m pytest -q
 ```
+
+The tests cover metric calculations, invalid score inputs, prompt rubric content, and validation of model responses. The Ollama server is not required for tests.
 
 ## Project structure
 
@@ -90,7 +92,8 @@ pytest -q
 ├── data/
 │   └── sample_answers.csv
 ├── tests/
-│   └── test_evaluation.py
+│   ├── test_evaluation.py
+│   └── test_judge.py
 ├── requirements.txt
 └── README.md
 ```
@@ -104,8 +107,8 @@ pytest -q
 
 ## 3–5 minute walkthrough
 
-1. Open **Grade an answer** and show the four rubric scores.
-2. Explain the optional local Ollama connection.
+1. Open **Grade an answer** and explain the four rubric dimensions.
+2. Connect Ollama to run an actual local-model evaluation (or show the clearly labelled demo mode).
 3. Open **Compare against human grades** and explain kappa, Spearman, and MAE.
 4. Point out that the sample data are synthetic and not evidence of production reliability.
 
