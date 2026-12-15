@@ -8,9 +8,16 @@ from scipy.stats import spearmanr
 from sklearn.metrics import cohen_kappa_score, mean_absolute_error
 
 
-def _validate_scores(human_scores: Sequence[float], ai_scores: Sequence[float]) -> tuple[np.ndarray, np.ndarray]:
-    human = np.asarray(human_scores, dtype=float)
-    ai = np.asarray(ai_scores, dtype=float)
+def _validate_scores(
+    human_scores: Sequence[float], ai_scores: Sequence[float]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Validate paired scores on the project's 0-5 scale."""
+    try:
+        human = np.asarray(human_scores, dtype=float)
+        ai = np.asarray(ai_scores, dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Scores must be numeric.") from exc
+
     if human.ndim != 1 or ai.ndim != 1:
         raise ValueError("Scores must be one-dimensional.")
     if len(human) != len(ai):
@@ -24,22 +31,29 @@ def _validate_scores(human_scores: Sequence[float], ai_scores: Sequence[float]) 
     return human, ai
 
 
-def calculate_metrics(human_scores: Sequence[float], ai_scores: Sequence[float]) -> dict[str, float]:
+def calculate_metrics(
+    human_scores: Sequence[float], ai_scores: Sequence[float]
+) -> dict[str, float | None]:
     """Calculate MAE, Spearman rank correlation, and quadratic weighted kappa.
 
-    Weighted kappa is calculated after rounding scores to the project's
-    integer 0-5 grading scale. Correlation and MAE use original values.
+    Kappa uses integer grades, rounding half-up to the nearest 0-5 category.
+    MAE and Spearman use original scores. A statistic that is undefined for
+    the supplied sample is returned as None rather than being reported as 0.
     """
     human, ai = _validate_scores(human_scores, ai_scores)
+
     correlation = spearmanr(human, ai).statistic
+    human_categories = np.floor(human + 0.5).astype(int)
+    ai_categories = np.floor(ai + 0.5).astype(int)
     kappa = cohen_kappa_score(
-        np.rint(human).astype(int),
-        np.rint(ai).astype(int),
+        human_categories,
+        ai_categories,
         labels=list(range(6)),
         weights="quadratic",
     )
+
     return {
         "mae": float(mean_absolute_error(human, ai)),
-        "spearman": float(correlation) if np.isfinite(correlation) else 0.0,
-        "weighted_kappa": float(kappa) if np.isfinite(kappa) else 0.0,
+        "spearman": float(correlation) if np.isfinite(correlation) else None,
+        "weighted_kappa": float(kappa) if np.isfinite(kappa) else None,
     }
