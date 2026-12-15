@@ -1,11 +1,15 @@
 """Streamlit interface for the LLM-as-a-Judge evaluation harness."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
 from evaluation import calculate_metrics
 from judge import JudgeError, demo_evaluation, evaluate_with_ollama
+
+DATA_PATH = Path(__file__).parent / "data" / "sample_answers.csv"
 
 st.set_page_config(page_title="LLM-as-a-Judge", page_icon="🧑‍⚖️", layout="wide")
 st.title("LLM-as-a-Judge Evaluation Harness")
@@ -21,10 +25,21 @@ with st.sidebar:
 tab_grade, tab_compare = st.tabs(["Grade an answer", "Compare against human grades"])
 
 with tab_grade:
-    question = st.text_area("Technical question", "What is the difference between a list and a tuple in Python?")
-    answer = st.text_area("Student answer", "A list is mutable, so its items can be changed. A tuple is immutable after creation.")
+    question = st.text_area(
+        "Technical question",
+        "What is the difference between a list and a tuple in Python?",
+    )
+    answer = st.text_area(
+        "Student answer",
+        "A list is mutable, so its items can be changed. A tuple is immutable after creation.",
+    )
     human_score = st.slider("Human reference score (0–5)", min_value=0, max_value=5, value=4)
-    if st.button("Evaluate answer", type="primary"):
+
+    if mode.startswith("Demo"):
+        st.info("Demo mode shows a fixed illustrative result; it does not grade the text above. Select Ollama mode for an actual model evaluation.")
+
+    button_label = "Show illustrative demo" if mode.startswith("Demo") else "Evaluate answer"
+    if st.button(button_label, type="primary"):
         try:
             result = (
                 demo_evaluation(question, answer)
@@ -45,22 +60,28 @@ with tab_grade:
 
 with tab_compare:
     st.write("Load the included synthetic dataset or upload your own CSV.")
-    uploaded = st.file_uploader("CSV with human_score and ai_score columns", type="csv")
-    if uploaded:
-        data = pd.read_csv(uploaded)
-    else:
-        data = pd.read_csv("data/sample_answers.csv")
-    required = {"human_score", "ai_score"}
-    if not required.issubset(data.columns):
-        st.error("CSV must include human_score and ai_score columns.")
-    else:
-        st.dataframe(data, use_container_width=True)
-        try:
+    uploaded = st.file_uploader(
+        "CSV with human_score and ai_score columns",
+        type="csv",
+    )
+    try:
+        data = pd.read_csv(uploaded) if uploaded else pd.read_csv(DATA_PATH)
+        required = {"human_score", "ai_score"}
+        if not required.issubset(data.columns):
+            st.error("CSV must include human_score and ai_score columns.")
+        else:
+            st.dataframe(data, use_container_width=True)
             metrics = calculate_metrics(data["human_score"], data["ai_score"])
             c1, c2, c3 = st.columns(3)
-            c1.metric("Weighted Cohen's κ", f"{metrics['weighted_kappa']:.3f}")
-            c2.metric("Spearman correlation", f"{metrics['spearman']:.3f}")
+            kappa = metrics["weighted_kappa"]
+            spearman = metrics["spearman"]
+            c1.metric("Weighted Cohen's κ", f"{kappa:.3f}" if kappa is not None else "N/A")
+            c2.metric("Spearman correlation", f"{spearman:.3f}" if spearman is not None else "N/A")
             c3.metric("Mean absolute error", f"{metrics['mae']:.3f}")
-            st.caption("Synthetic sample values are for demonstrating the workflow, not evidence of real-world judge performance.")
-        except ValueError as exc:
-            st.error(str(exc))
+            st.caption(
+                "Synthetic sample values demonstrate the workflow; they are not evidence "
+                "of real-world judge performance. N/A means the statistic is undefined "
+                "for this dataset."
+            )
+    except (ValueError, OSError) as exc:
+        st.error(f"Could not evaluate this CSV: {exc}")
